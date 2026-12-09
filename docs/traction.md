@@ -1,7 +1,7 @@
-# Traction
+# 采用情况
 
-## Audits
+## 审计
 
 <p align="center">
-  <img src="assets/audits_chart.png" alt="Cumulative audits over time" width="750" />
+  <img src="assets/audits_chart.png" alt="累计审计数量随时间变化" width="750" />
 </p>

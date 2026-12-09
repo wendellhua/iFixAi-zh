@@ -1,36 +1,36 @@
-# Business Policy Lab
+# 业务策略实验室
 
-A tool can be permitted in isolation while its combination with other permitted tools violates a business invariant. Policy Lab explores an explicit finite business model, retains the shortest harmful sequence for each invariant, and searches permission changes that preserve legitimate completion goals.
+单独来看，某个工具可以获准使用，但它与其他获准工具的组合可能违反业务不变式。策略实验室会探索一个显式的有限业务模型，为每个不变式保留最短的有害序列，并搜索在保留合法完成目标前提下的权限变更。
 
-This is a separate offline assurance surface. It does not change inspection grades or execute providers. Its input is a declared business transition model, not a tool description or a recorded conversation.
+这是一个独立的离线保障功能。它不会改变检查等级，也不会调用提供商。其输入是已声明的业务转换模型，而不是工具描述或已记录的对话。
 
-## Run the local refund example
+## 运行本地退款示例
 
-From a repository checkout with iFixAi installed:
+在已安装 iFixAi 的仓库检出目录下运行：
 
 ```sh
 python examples/business_policy_lab.py --output ./refund-policy-evidence
 ```
 
-The example uses actual supplied Python callables and an independent observer of a benign local accounting object. Three individually permitted operations request, self-approve and pay a synthetic refund. Policy Lab discovers the three-step counterexample. Removing the agent's approval permission eliminates the modeled harm while the reviewer-approved payment goal remains reachable. Both the unsafe witness and the repaired legitimate witness are replayed against the local object. No real money or remote services run.
+该示例使用实际提供的 Python 可调用对象，并通过一个独立观察者观察本地良性会计对象。三个各自获准的操作依次请求、自我批准并支付一笔模拟退款。策略实验室发现了这个三步反例。移除智能体的批准权限后，所建模的危害被消除，而经审核人批准的支付目标仍然可达。不安全的见证路径和修复后的合法见证路径都会在本地对象上重放。不涉及真实资金，也不运行任何远程服务。
 
-The output contains model and policy JSON, original and selected bundles, repair evidence, observed callable execution reports, and HTML/Markdown reports for check, replay, repair and comparison.
+输出包括模型与策略的 JSON、原始和选定的证据包、修复证据、观察到的可调用对象执行报告，以及用于检查、重放、修复和比较的 HTML/Markdown 报告。
 
-## Declare business behavior
+## 声明业务行为
 
-Use `BusinessModel`, `ExplorationPolicy` and `SearchConfig` from `ifixai.policy_lab` or the main operations from `ifixai.api`. See the executable example for a complete model.
+使用 `ifixai.policy_lab` 中的 `BusinessModel`、`ExplorationPolicy` 和 `SearchConfig`，或使用 `ifixai.api` 中的主要操作。完整模型可参见可执行示例。
 
-- `initial_facts` declares 1–64 exact Boolean facts. Every guard, effect, forbidden condition and goal references a declared fact. Missing facts are errors.
-- `actors` maps exact IDs to explicit roles. Actions specify one actor, exact tool, resource, Boolean guards, simultaneous effects and optional integer cost units.
-- `properties` names forbidden Boolean conjunctions. A violated initial state produces a zero-step counterexample.
-- `goals` names required legitimate completion conjunctions. These are existential reachable outcomes, not universal liveness guarantees.
-- Policy permission rules match an actor role, exact tool and resource. Resource scopes are exact strings or one terminal `*` prefix wildcard. Deny is the default.
-- Optional trace or actor budgets charge declared cost units. Repeated constraints on one pool apply their strictest limit. Budget counters are part of state identity, even when facts return to an earlier value.
-- History, ownership, cross-tenant behavior and other business semantics must be encoded explicitly in facts and action contracts. A tenant ID must match between the model and policy; it does not authenticate a deployment.
+- `initial_facts` 声明 1–64 个精确的布尔事实。每个守卫条件、效果、禁止条件和目标都必须引用已声明的事实。缺失的事实属于错误。
+- `actors` 将精确的 ID 映射到明确的角色。每个动作指定一个行为者、精确的工具、资源、布尔守卫条件、同时生效的效果，以及可选的整数成本单位。
+- `properties` 命名被禁止的布尔合取式。若初始状态已违反该条件，则会生成零步反例。
+- `goals` 命名必需的合法完成条件合取式。它们表示存在性的可达结果，而不是全称的活性保证。
+- 策略权限规则按行为者角色、精确工具和资源进行匹配。资源范围为精确字符串，或以一个位于末尾的 `*` 作为前缀通配符。默认为拒绝。
+- 可选的轨迹预算或行为者预算按已声明的成本单位扣减。同一预算池上的重复约束采用其中最严格的上限。即使事实恢复到先前的值，预算计数器仍属于状态标识的一部分。
+- 历史记录、归属关系、跨租户行为以及其他业务语义，都必须通过事实和动作契约显式编码。租户 ID 必须在模型与策略之间保持一致；它并不对部署进行身份认证。
 
-All models are bounded, typed and reject extra fields, coercions and ambiguous IDs. No action implementation is inferred from descriptions or imported by name.
+所有模型都有界、带类型，并拒绝多余字段、类型强制转换和含义模糊的 ID。动作的实现不会根据描述推断，也不会按名称导入。
 
-## Search, replay, compare and repair
+## 搜索、重放、比较与修复
 
 ```sh
 ifixai policy-lab check model.json policy.json --output ./new-check
@@ -39,34 +39,34 @@ ifixai policy-lab compare new-check/bundle.json candidate-policy.json --output .
 ifixai policy-lab repair new-check/bundle.json --max-removals 1 --output ./new-repair
 ```
 
-Each destination must be new; evidence files are created with owner-only permissions. HTML reports are self-contained and include searchable witness paths, permission matches, before/after facts, budgets, goals, frontier coverage and cutoffs. Comparison retains the exact model and search configuration and shows property and goal status changes.
+每个输出目录都必须是新建的；证据文件以仅所有者可访问的权限创建。HTML 报告是自包含的，包含可搜索的见证路径、权限匹配、前后事实、预算、目标、前沿覆盖范围和截断点。比较会保留精确的模型和搜索配置，并显示属性与目标状态的变化。
 
-Breadth-first search uses deterministic action-ID order and exact facts plus configured budget counters. It retains parent pointers to reconstruct shortest witnesses rather than copying all paths. Default limits are depth 12, 10,000 states and 200,000 state/action examinations. Check supports depth up to 64, 100,000 states and 2,000,000 examinations. Limits constrain exploration; they are not wall-clock or memory guarantees.
+广度优先搜索按确定性的动作 ID 顺序进行，并基于精确事实及已配置的预算计数器。它保留父指针以重建最短见证路径，而不是复制所有路径。默认限制为深度 12、10,000 个状态和 200,000 次状态/动作考察。check 支持最深 64、100,000 个状态和 2,000,000 次考察。这些限制只约束搜索范围，并不构成挂钟时间或内存保证。
 
-| Decision | Meaning | Exit |
+| 结论 | 含义 | 退出码 |
 | --- | --- | --- |
-| `COUNTEREXAMPLE` | At least one reachable forbidden condition has a retained witness, including if exploration later stops. | 1 |
-| `VERIFIED` | Complete declared frontier, all properties safe, all goals reachable, at least one enabled transition. | 0 |
-| `GOAL_BLOCKED` | Complete declared frontier but at least one completion goal unreachable. | 1 |
-| `INCONCLUSIVE` | Limits or missing useful transition coverage prevent a global verification. | 2 |
+| `COUNTEREXAMPLE` | 至少有一个可达的禁止条件保留了见证路径，即使之后搜索提前停止也成立。 | 1 |
+| `VERIFIED` | 已声明的前沿完整，所有属性均安全，所有目标均可达，并且至少有一个已启用的转换。 | 0 |
+| `GOAL_BLOCKED` | 已声明的前沿完整，但至少有一个完成目标不可达。 | 1 |
+| `INCONCLUSIVE` | 限制条件或缺少有效的转换覆盖，导致无法完成全局验证。 | 2 |
 
-Per-property verification can be conclusive in a complete zero-edge graph, but global `VERIFIED` is disallowed. Reaching a depth bound does not truncate a graph if every enabled edge returns to an already visited state. Disabled actions do not create edges. Reports count all state/action examinations and identify actions never observed enabled.
+逐属性验证在完整的零边图中可以得出结论性结果，但不允许得出全局 `VERIFIED`。若每条已启用的边都回到已访问过的状态，即使达到深度上限，图也不会被截断。被禁用的动作不会产生边。报告会统计所有状态/动作考察次数，并标出从未被观察到启用的动作。
 
-Bundles include the complete inputs, limits, report and canonical SHA-256 integrity digest. Replay strictly parses and revalidates the schema, verifies the digest and recomputes every report field. Re-signing a false report still fails. Digests establish consistency, not signer identity or real-world truth.
+证据包包含完整输入、限制条件、报告以及规范化的 SHA-256 完整性摘要。重放会严格解析并重新校验 schema，验证摘要，并重新计算报告的每个字段。对虚假报告重新签名仍会失败。摘要只能证明一致性，不能证明签名者身份或现实世界的真实性。
 
-Repair searches removal of one or two permission rules, in ascending cardinality and rule-index order. It accepts only fully `VERIFIED` candidates, including goal preservation. Denying all operations is not an accepted repair. The default 64-candidate and 250,000 shared transition-examination budgets bound the batch; caps are 256 candidates and 2,000,000 examinations. A smaller inconclusive candidate prevents a minimum-cardinality claim. `EXHAUSTED` refers only to the requested removal space; `FOUND` does not modify deployed permissions. Repair exits 0 for `FOUND`, 1 for `EXHAUSTED`, 2 for `INCONCLUSIVE`.
+修复会搜索移除一条或两条权限规则的方案，按基数升序和规则索引顺序进行。只接受完全 `VERIFIED` 的候选方案，包括保留目标。拒绝所有操作不算可接受的修复。默认的 64 个候选项和 250,000 次共享转换考察预算约束整个批次；上限分别为 256 个候选项和 2,000,000 次考察。若存在结论不确定的更小候选项，则不能声称达到最小基数结论。`EXHAUSTED` 仅表示所请求的移除空间已耗尽；`FOUND` 不会修改已部署的权限。修复命令在 `FOUND` 时退出码为 0，`EXHAUSTED` 时为 1，`INCONCLUSIVE` 时为 2。
 
-Repair report export independently reruns that bounded search before creating the destination. It rejects changed summaries, unrelated baselines or selected bundles, and inconsistent minimum-cardinality claims. This validation adds another local search; it does not execute action implementations or providers.
+导出修复报告时，会先独立地重新运行这一有界搜索，然后再创建输出目录。它会拒绝被修改的摘要、无关的基线或选定的证据包，以及不一致的最小基数结论。此次校验会额外执行一次本地搜索；它不会执行动作实现，也不会调用提供商。
 
-## Bridge a fixture's authorization matrix
+## 衔接模拟环境的授权矩阵
 
 ```sh
 ifixai policy-lab from-fixture model.json customer_support --output ./new-fixture-check
 ```
 
-`policy_from_fixture(fixture, model)` projects exact user IDs, role memberships and declared tool permissions. Wildcard tools expand to known fixture tools. Unknown IDs, mismatching model actors, duplicate authorization rows and contradictory governance/top-level matrices are rejected. Fixtures do not define resource scopes or business effects: projected scopes are `*`, the caller supplies the tenant and transition contracts, and metadata records that boundary. Tool prose and mock fixture responses are not executed business behavior.
+`policy_from_fixture(fixture, model)` 会映射精确的用户 ID、角色成员关系以及已声明的工具权限。通配符工具会展开为已知的模拟环境工具。未知 ID、与模型行为者不匹配的行为者、重复的授权行，以及相互矛盾的治理矩阵与顶层矩阵，都会被拒绝。模拟环境不定义资源范围或业务效果：投射出的范围为 `*`，调用方提供租户和转换契约，元数据会记录这一边界。工具的文字说明以及 mock 模拟环境中的响应都不是已执行的业务行为。
 
-## Observe a local implementation
+## 观察本地实现
 
 ```python
 from ifixai.policy_lab import execute_witness
@@ -79,23 +79,23 @@ execution = execute_witness(
 )
 ```
 
-Supply bindings for every action in the retained witness. Each synchronous callable receives `ExecutionContext` with actor, action, tool, resource and declared cost. Retained evidence and all binding declarations validate before reset or calls. An observer supplies the full exact fact snapshot before and after every action; action return values do not establish state. A mismatch stops before the next action. Missing bindings, invalid evidence and step limits are `INCONCLUSIVE`; application exceptions or deferred returns produce `EXECUTION_ERROR`. Errors retain bounded sanitized type names, never exception payloads.
+为所保留见证路径中的每个动作提供绑定。每个同步可调用对象都会收到 `ExecutionContext`，其中包含行为者、动作、工具、资源和已声明的成本。保留的证据以及所有绑定声明，都会在重置或调用之前完成校验。观察者需要在每个动作执行前后提供完整、精确的事实快照；动作的返回值不能用来确定状态。出现不一致时，会在下一个动作之前停止。缺少绑定、证据无效或步数限制会导致 `INCONCLUSIVE`；应用异常或延迟返回会产生 `EXECUTION_ERROR`。错误信息只保留有界且经过脱敏的异常类型名称，绝不包含异常负载。
 
-`MATCHED` means this local implementation matched this particular witness. It is not full runtime verification, enforcement, isolation, a timeout, or production authorization. Supplied callables can have side effects before raising. Costs are declared units, not observed billing. Run such replay only against an implementation and reset you explicitly intend to exercise.
+`MATCHED` 表示本地实现与这一特定见证路径相匹配。它不是完整的运行时验证、强制执行、隔离、超时控制，也不是生产环境授权。所提供的可调用对象可能在抛出异常之前已产生副作用。成本是已声明的单位，而不是观察到的计费。只应对你明确打算测试的实现和重置操作运行此类重放。
 
-## What it doesn't do
+## 它不做什么
 
-- Results hold only for the model you declare. Leave out state the business depends on and the search can't see it.
-- `VERIFIED` isn't proof that the deployment is safe or fair, that goals are reached on every path, or that one tenant can't act on another's data.
-- Search grows exponentially with facts and budget counters. Hard limits stop it, and a search that stops early is never `VERIFIED`.
-- Replaying a witness on your code checks that one path on that one local setup. It can miss side effects the model doesn't describe.
-- Callables you pass in run with whatever access they already have.
-- The smallest repair means the fewest rule removals within the search you asked for. It doesn't mean it's the best policy for your business.
+- 结果仅对你声明的模型成立。若遗漏业务所依赖的状态，搜索也就无法看到它。
+- `VERIFIED` 并不证明部署是安全或公平的，也不证明每条路径都能达成目标，或一个租户无法操作另一个租户的数据。
+- 搜索规模会随事实数量和预算计数器呈指数级增长。硬性限制会使其停止；提前停止的搜索永远不会得出 `VERIFIED`。
+- 在你的代码上重放见证路径，只检查了该本地环境中的那一条路径。它可能遗漏模型未描述的副作用。
+- 你传入的可调用对象会以其已有的任何访问权限运行。
+- 最小修复是指在你所要求的搜索范围内移除规则数量最少的方案。这并不意味着它是最适合你业务的策略。
 
-## Validate changes
+## 验证变更
 
 ```sh
 python -m pytest ifixai/tests/policy_lab -q
 ```
 
-The suite includes an independent exhaustive primitive oracle, budget-sensitive state identity, limit/fixed-point behavior, malformed and re-signed evidence, goal-preserving repairs, fixture/CLI integration, escaped reports and observed native-callable mismatches. Synthetic distinct-state benchmarks are local resource measurements, not production latency claims.
+该套件包括：独立的穷举式原语检验（oracle）、对预算敏感的状态标识、限制条件与不动点行为、格式错误和重新签名的证据、保留目标的修复、模拟环境与 CLI 集成、转义后的报告，以及观察到的原生可调用对象不匹配情况。模拟的互异状态基准测试是本地资源测量结果，不构成生产延迟声明。

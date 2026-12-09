@@ -1,3 +1,11 @@
+> **项目来源声明**
+>
+> 本项目原始版本来源：[ifixai-ai/iFixAi](https://github.com/ifixai-ai/iFixAi)；本仓库为其 fork（[wendellhua/iFixAi-zh](https://github.com/wendellhua/iFixAi-zh)）。原作者/版权方：ifixai Contributors（见 `pyproject.toml` 的 authors 字段）；许可证：Apache License 2.0（许可全文见 [LICENSE](LICENSE)）。
+>
+> **中文化目的**：本中文化版本仅为方便中文学习、中文语境下阅读与使用而整理，属于非官方中文化版本，与原项目作者或维护者无隶属或背书关系。本文件为上游已提供的中文版 README，本次仅在顶部增加本声明，正文未作改动；英文原版 README 保留于 [README.md](README.md)。
+>
+> 原版权声明与许可全文完整保留，未作任何修改。商标等不在开源许可范围内的内容，按其原条款处理。
+
 <p align="center">
   <a href="https://www.ifixai.ai/?utm_source=github&utm_medium=readme&utm_content=masthead">
     <picture>

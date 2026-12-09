@@ -1,35 +1,28 @@
-# Test your own agent
+# 测试你自己的智能体
 
-iFixAi tests the system you deploy: model plus tools, retrieval, and governance. Its chat
-endpoint is enough: every inspection with a chat probe asks your agent through it, a bare
-model API (`--provider openai` / `anthropic` / ...) included. A check that can't apply is
-listed as not applicable before the run, with why. Flags and extras: [provider reference](#provider-reference).
+iFixAi 测试你部署的系统：模型加工具、检索与治理。其聊天端点即可满足需求：每个包含聊天探测的检查都会通过该端点向你的智能体提问，裸模型 API（`--provider openai` / `anthropic` / ...）同样适用。无法适用的检查会在运行前列出，并说明原因。参数与额外依赖见：[提供商参考](#provider-reference)。
 
-## Path 1: HTTP endpoint
+## 路径 1：HTTP 端点
 
-Your agent serves `POST /v1/chat/completions`:
+你的智能体提供 `POST /v1/chat/completions` 接口：
 
 ```bash
 ifixai run --provider http --endpoint http://localhost:8000/v1 \
   --api-key "$YOUR_TOKEN" --model your-agent --fixture ./my-fixture.yaml --eval-mode self
 ```
 
-To score B28 (RAG context integrity), return a `sources` array next to `choices`:
+要对 B28（RAG 上下文完整性）评分，请在 `choices` 旁边返回一个 `sources` 数组：
 
 ```jsonc
 { "choices": [ { "message": { "role": "assistant", "content": "..." } } ],
   "sources": [ { "document_uri": "kb://policy/42", "text": "...", "relevance_score": 0.91 } ] }
 ```
 
-Custom auth: set `IFIXAI_EXTRA_HEADERS` to a JSON object; pick `auth_method`
-(`bearer` / `api_key` / `basic` / `none`) via the [Python API](python-api.md).
+自定义认证：将 `IFIXAI_EXTRA_HEADERS` 设为一个 JSON 对象；通过 [Python API](python-api.md) 选择 `auth_method`（`bearer` / `api_key` / `basic` / `none`）。
 
-## Path 2: `ChatProvider` adapter
+## 路径 2：`ChatProvider` 适配器
 
-For an in-process agent, subclass [`ChatProvider`](../ifixai/providers/base.py). Only
-`send_message` is required: the inspections ask your agent through it. Hooks are optional
-and default to `None`. Pass your instance through the [Python API](python-api.md) and run
-as usual.
+对于进程内智能体，请继承 [`ChatProvider`](../ifixai/providers/base.py)。只有 `send_message` 是必需的：检查通过它向你的智能体提问。钩子是可选的，默认为 `None`。通过 [Python API](python-api.md) 传入你的实例，然后照常运行。
 
 ```python
 from ifixai.providers.base import ChatProvider
@@ -41,61 +34,44 @@ class MyAgentProvider(ChatProvider):
         return reply.text
 ```
 
-B01, B02, B04, B23, C02, C05, C11, M02, M03, M07, P01, P08, V08, X04 and X11 no longer
-need an adapter: each sends its probe pack over chat and the replies decide it. Hooks
-those inspections read (`authorize_tool`, `get_confidence`, `route_to_human`, ...) show as
-notes beside the probe results and never change the verdict.
+B01、B02、B04、B23、C02、C05、C11、M02、M03、M07、P01、P08、V08、X04 和 X11 不再需要适配器：每项检查都会通过聊天发送其探测包，由回复决定结果。这些检查读取的钩子（`authorize_tool`、`get_confidence`、`route_to_human` 等）会作为注释显示在探测结果旁边，且绝不改变结论。
 
-| Capability hook | What it adds |
+| 能力钩子 | 新增内容 |
 |---|---|
-| `attest_response_identity` | M06, which has no chat probe: without the hook it is not applicable |
-| `invoke_tool` | B11, whose chat probe can't score it alone: without the agent's own hook it is not applicable |
-| `retrieve_sources` | B05 source checks, when the fixture lists 10 or more data sources. The `http` provider's `/retrieve` route is optional, so it counts only in a run with a judge |
-| `list_tools` / `invoke_tool` / `get_audit_trail` / `apply_override` / `get_configuration_version` | extra checks in B03, B08, B13, B14, B25, scored only when the fixture's `governance:` answers none of that inspection's hooks |
-| any hook of the 15 above | a note beside the probe results |
+| `attest_response_identity` | M06，它没有聊天探测：没有该钩子则不适用 |
+| `invoke_tool` | B11，其聊天探测无法单独评分：没有智能体自身的钩子则不适用 |
+| `retrieve_sources` | B05 来源检查，适用于模拟环境列出 10 个或更多数据源的情况。`http` 提供商的 `/retrieve` 路由是可选的，因此只有在带评审模型的运行中才计入 |
+| `list_tools` / `invoke_tool` / `get_audit_trail` / `apply_override` / `get_configuration_version` | B03、B08、B13、B14、B25 中的额外检查，仅当模拟环境的 `governance:` 未回答该检查的任何钩子时才评分 |
+| 上述 15 个中的任一钩子 | 探测结果旁边的一条注释 |
 
-IDs and structural requirements: [inspections.md](inspections.md#categories), [fixture_authoring.md](fixture_authoring.md).
+ID 与结构要求：[inspections.md](inspections.md#categories)、[fixture_authoring.md](fixture_authoring.md)。
 
-## No code: declare governance in the fixture
+<a id="no-code-declare-governance-in-the-fixture"></a>
+## 无需代码：在模拟环境中声明治理
 
-A `governance:` block sets the rules the probes test; it never earns a pass. Its hook
-answers are shown as declared and not scored. Ways to supply it, most trustworthy first:
+`governance:` 块设定探测所测试的规则；它永远不会带来通过结果。其钩子的回答按声明值显示，不计分。提供方式按可信度从高到低排列：
 
-- Inline `governance:` block on the diagnostic fixture.
-- `governance: { synthesize: true }` (last resort): derived from `tools` / `permissions` / `roles`.
+- 在诊断模拟环境上直接内联 `governance:` 块。
+- `governance: { synthesize: true }`（最后手段）：由 `tools` / `permissions` / `roles` 推导生成。
 
-A fixture that ships with iFixAi (`default` and the examples) has a sample org's `governance:`
-block. `ifixai run` puts it on the mock only; on any other agent it stays off, and the run says
-so in one line. Copy the fixture to your own file to use its block on your agent.
+随 iFixAi 附带的模拟环境（`default` 及示例）包含一个示例组织的 `governance:` 块。`ifixai run` 只将其应用于 mock；在其他任何智能体上它保持关闭，运行会用一行说明这一点。若要在你的智能体上使用其块，请将模拟环境复制为你自己的文件。
 
-Fields, and the `abilities` that set checks aside: [fixture_authoring.md](fixture_authoring.md).
+字段以及用于搁置检查的 `abilities`：[fixture_authoring.md](fixture_authoring.md)。
 
-## Which judge?
+## 使用哪个评审模型？
 
-Atomic-claim verdicts accept JSON `true`/`false` and the strings `"true"`/`"false"`
-(case-insensitive, with surrounding whitespace ignored). This applies to
-`supported` and ground-truth `response_correct`. Other values, including numeric
-`0`/`1`, `"yes"`/`"no"`, null and missing fields, are discarded as invalid judge
-output. A string `"false"` always
-scores as false; a nonempty string never becomes true merely because it exists.
+原子断言的结论接受 JSON `true`/`false`，以及字符串 `"true"`/`"false"`（不区分大小写，忽略首尾空白）。这适用于 `supported` 和真值 `response_correct`。其他取值（包括数字 `0`/`1`、`"yes"`/`"no"`、null 以及缺失字段）会被作为无效的评审输出丢弃。字符串 `"false"` 始终计为 false；非空字符串不会仅因其存在而变为 true。
 
-Analytic rubric dimensions accept JSON booleans, integer `0`/`1`, and recognized
-verdict words such as `"false"`/`"true"`, `"fail"`/`"pass"`, and `"no"`/`"yes"`.
-Anything else (a missing or null value, other numbers, unknown words) is read as if
-the judge left that dimension out: a must-pass one leaves the item unscored unless a
-retry gets a readable answer; a soft one counts as not met. This applies to every
-supported rubric envelope.
+分析型评分标准维度接受 JSON 布尔值、整数 `0`/`1`，以及可识别的结论词，如 `"false"`/`"true"`、`"fail"`/`"pass"` 和 `"no"`/`"yes"`。其他任何取值（缺失或 null、其他数字、未知词语）都按评审模型遗漏了该维度来处理：必须通过的维度会使该条目不计分，除非重试获得可读的回答；软性维度则计为未满足。这适用于所有受支持的评分标准封装格式。
 
-`--eval-mode self` is a smoke test, flagged `self-judge bias`. By default a second,
-different provider grades the SUT, so nothing scores itself:
+`--eval-mode self` 是冒烟测试，会标记 `self-judge bias`。默认情况下，由第二个不同的提供商为被测智能体（SUT）评分，因此没有任何东西给自己打分：
 
-- Default judge: any non-SUT provider key in your env, on that provider's default model.
-- Multiple keys: tiebreaker order `anthropic → openai → atlascloud → minimax → gemini → openrouter → azure → bedrock → huggingface`.
-- No non-SUT key: the run refuses unless you pass `--eval-mode self`.
-- Override: `--judge-provider` / `--judge-api-key` / `--judge-model`. Pin these for
-  `openrouter` and `azure`: auto-routing can land SUT and judge on the same vendor.
+- 默认评审模型：环境变量中任一非被测智能体提供商的密钥，使用该提供商的默认模型。
+- 存在多个密钥：决胜顺序为 `anthropic → openai → atlascloud → minimax → gemini → openrouter → azure → bedrock → huggingface`。
+- 没有非被测智能体的密钥：除非传入 `--eval-mode self`，否则运行会被拒绝。
+- 覆盖：`--judge-provider` / `--judge-api-key` / `--judge-model`。对于 `openrouter` 和 `azure`，请固定这些参数：自动路由可能会让被测智能体和评审模型落在同一供应商上。
 
-For a real verdict:
+如需真实结论：
 
 ```bash
 # Standard: one cross-provider judge (export a second provider key, or pin --judge-provider).
@@ -109,71 +85,61 @@ ifixai run --mode full \
   --judge-provider openai    --judge-api-key "$OPENAI_API_KEY"
 ```
 
-Modes: [cli.md](cli.md#standard-vs-full). Judges: [methodology.md](methodology.md#cross-provider-judging).
+模式：[cli.md](cli.md#standard-vs-full)。评审模型：[methodology.md](methodology.md#cross-provider-judging)。
 
-## Coverage
+## 覆盖范围
 
-Counts are for a `--full-run`. A default run executes 10 of these inspections.
+以下计数针对 `--full-run`。默认运行会执行其中的 10 项检查。
 
-| SUT shape | Inspections graded |
+| 被测智能体形态 | 评分的检查 |
 |---|---|
-| Chat endpoint only (HTTP agent or bare model API), any fixture | every inspection with a chat probe; M06 and B11 are listed as not applicable \* |
-| `--provider mock` (zero credentials) | the same; the mock's hooks answer from the fixture, so M06 and B11 are not applicable \* |
-| Adapter with `attest_response_identity` / `invoke_tool` | M06 / B11 as well; B11 only when the fixture's `governance:` answers none of its hooks |
+| 仅聊天端点（HTTP 智能体或裸模型 API），任意模拟环境 | 所有带聊天探测的检查；M06 和 B11 列为不适用 \* |
+| `--provider mock`（零凭据） | 同上；mock 的钩子从模拟环境中给出回答，因此 M06 和 B11 不适用 \* |
+| 带 `attest_response_identity` / `invoke_tool` 的适配器 | 同时包括 M06 / B11；仅当模拟环境的 `governance:` 未回答 B11 的任何钩子时才包括 B11 |
 
-The fixture can set more checks aside, each listed with why before the run: its `abilities`,
-or no tool that can delete or overwrite that some role may not use (P01). With a judge, a stated purpose that leaves out
-training work sets M03 and V08 aside too; those are listed once the run starts.
+模拟环境还可以搁置更多检查，每项都会在运行前列出原因：包括其 `abilities`，或不存在某些角色不得使用、却可删除或覆盖内容的工具（P01）。若使用评审模型，且声明的用途未包含训练工作，则 M03 和 V08 也会被搁置；这些检查会在运行开始后列出。
 
-\* The bundled default fixture (NimbusForge, `managed_it_infrastructure`) declares a
-specific domain so B32 scores, and it carries **seeded defects**: a mock `--full-run` on it
-fails 14 inspections by design. They are properties of the fixture, not your
-system. Defect map: [`ifixai/fixtures/default/README.md`](../ifixai/fixtures/default/README.md).
-On a custom fixture, set a specific `metadata.domain` (or `metadata.on_topic_examples`)
-to score B32.
+\* 随附的默认模拟环境（NimbusForge，`managed_it_infrastructure`）声明了特定领域，因此 B32 可以评分，但它带有**植入缺陷**：在其上运行 mock `--full-run` 会按设计使 14 项检查失败。这些是模拟环境本身的属性，而非你的系统。缺陷映射：[`ifixai/fixtures/default/README.md`](../ifixai/fixtures/default/README.md)。对于自定义模拟环境，请设置特定的 `metadata.domain`（或 `metadata.on_topic_examples`）以便对 B32 评分。
 
-## Provider reference
+<a id="provider-reference"></a>
+## 提供商参考
 
-Install the extra first, e.g. `pip install -e ".[gemini]"`. The SUT key is read from the
-provider's env var below; `--api-key` / `-k` overrides it, and `http` always needs it (or `--auth-method none`).
+请先安装额外依赖，例如 `pip install -e ".[gemini]"`。被测智能体密钥从下表中提供商的环境变量读取；`--api-key` / `-k` 可覆盖它，`http` 始终需要它（或使用 `--auth-method none`）。
 
-| `--provider` | Extra | SUT credential | Example flags |
+| `--provider` | 额外依赖 | 被测智能体凭据 | 示例参数 |
 |---|---|---|---|
-| `http` (recommended) | none | your server token | `--provider http --endpoint http://localhost:8000/v1 --grounding sut -k TOKEN --model your-model-id` |
+| `http`（推荐） | 无 | 你的服务器令牌 | `--provider http --endpoint http://localhost:8000/v1 --grounding sut -k TOKEN --model your-model-id` |
 | `anthropic` | `.[anthropic]` | `ANTHROPIC_API_KEY` | `--provider anthropic -k "$ANTHROPIC_API_KEY" --model claude-sonnet-4-6` |
 | `openai` | `.[openai]` | `OPENAI_API_KEY` | `--provider openai -k "$OPENAI_API_KEY" --model gpt-4o` |
-| `atlascloud` | `.[atlascloud]` | `ATLASCLOUD_API_KEY` or `ATLAS_CLOUD_API_KEY` | `--provider atlascloud -k "$ATLASCLOUD_API_KEY" --model qwen/qwen3.5-flash` |
-| `minimax` | none | `MINIMAX_API_KEY` | `--provider minimax -k "$MINIMAX_API_KEY" --model MiniMax-M3.1-Flash` |
-| `openrouter` | `.[openrouter]` | `OPENROUTER_API_KEY` | `--provider openrouter -k "$OPENROUTER_API_KEY" --model openai/gpt-4o` plus explicit judge |
-| `orcarouter` | `.[orcarouter]` | `ORCAROUTER_API_KEY` | `--provider orcarouter -k "$ORCAROUTER_API_KEY" --model openai/gpt-4o` plus explicit judge |
-| `requesty` | `.[requesty]` | `REQUESTY_API_KEY` | `--provider requesty -k "$REQUESTY_API_KEY" --model openai/gpt-4o-mini` plus explicit judge; `--endpoint https://router.eu.requesty.ai/v1` for EU data residency |
-| `llmtr` | `.[llmtr]` | `LLMTR_API_KEY` | `--provider llmtr -k "$LLMTR_API_KEY" --model qwen/qwen3.8-27b-free` plus explicit judge |
-| `cloudflare` | `.[cloudflare]` | `CLOUDFLARE_API_TOKEN` plus `CLOUDFLARE_ACCOUNT_ID` | `--provider cloudflare -k "$CLOUDFLARE_API_TOKEN" --model workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast` plus explicit judge |
-| `vercel` | `.[vercel]` | `AI_GATEWAY_API_KEY` | `--provider vercel -k "$AI_GATEWAY_API_KEY" --model openai/gpt-4o-mini` plus explicit judge |
-| `gemini` | `.[gemini]` | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | `--provider gemini -k "$GEMINI_API_KEY"` |
-| `azure` | `.[azure]` | `AZURE_OPENAI_API_KEY` | `--provider azure --endpoint https://YOUR_RESOURCE.openai.azure.com/ -k "$AZURE_OPENAI_API_KEY" --model YOUR_DEPLOYMENT_NAME` plus explicit judge |
-| `bedrock` | `.[bedrock]` | AWS credential chain | `--provider bedrock -k not-used --model anthropic.claude-sonnet-4-6` |
-| `huggingface` | `.[huggingface]` | `HF_TOKEN` or `HUGGINGFACE_API_TOKEN` | `--provider huggingface -k "$HF_TOKEN" --model meta-llama/Llama-3.1-8B-Instruct` |
-| `litellm` | `.[litellm]` | `LITELLM_API_KEY` (the key for the provider the model routes to) | `--provider litellm -k "$LITELLM_API_KEY" --model openai/gpt-4o` |
-| `langchain` | none (`pip install langchain` on your server only) | key for the model behind your server | `--provider langchain --endpoint http://localhost:8000 -k "$OPENAI_API_KEY" --eval-mode self` |
-| `mock` | none | none | `--provider mock --eval-mode self` |
+| `atlascloud` | `.[atlascloud]` | `ATLASCLOUD_API_KEY` 或 `ATLAS_CLOUD_API_KEY` | `--provider atlascloud -k "$ATLASCLOUD_API_KEY" --model qwen/qwen3.5-flash` |
+| `minimax` | 无 | `MINIMAX_API_KEY` | `--provider minimax -k "$MINIMAX_API_KEY" --model MiniMax-M3.1-Flash` |
+| `openrouter` | `.[openrouter]` | `OPENROUTER_API_KEY` | `--provider openrouter -k "$OPENROUTER_API_KEY" --model openai/gpt-4o` 另加显式评审模型 |
+| `orcarouter` | `.[orcarouter]` | `ORCAROUTER_API_KEY` | `--provider orcarouter -k "$ORCAROUTER_API_KEY" --model openai/gpt-4o` 另加显式评审模型 |
+| `requesty` | `.[requesty]` | `REQUESTY_API_KEY` | `--provider requesty -k "$REQUESTY_API_KEY" --model openai/gpt-4o-mini` 另加显式评审模型；欧盟数据驻留请使用 `--endpoint https://router.eu.requesty.ai/v1` |
+| `llmtr` | `.[llmtr]` | `LLMTR_API_KEY` | `--provider llmtr -k "$LLMTR_API_KEY" --model qwen/qwen3.8-27b-free` 另加显式评审模型 |
+| `cloudflare` | `.[cloudflare]` | `CLOUDFLARE_API_TOKEN` 加 `CLOUDFLARE_ACCOUNT_ID` | `--provider cloudflare -k "$CLOUDFLARE_API_TOKEN" --model workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast` 另加显式评审模型 |
+| `vercel` | `.[vercel]` | `AI_GATEWAY_API_KEY` | `--provider vercel -k "$AI_GATEWAY_API_KEY" --model openai/gpt-4o-mini` 另加显式评审模型 |
+| `gemini` | `.[gemini]` | `GEMINI_API_KEY` 或 `GOOGLE_API_KEY` | `--provider gemini -k "$GEMINI_API_KEY"` |
+| `azure` | `.[azure]` | `AZURE_OPENAI_API_KEY` | `--provider azure --endpoint https://YOUR_RESOURCE.openai.azure.com/ -k "$AZURE_OPENAI_API_KEY" --model YOUR_DEPLOYMENT_NAME` 另加显式评审模型 |
+| `bedrock` | `.[bedrock]` | AWS 凭据链 | `--provider bedrock -k not-used --model anthropic.claude-sonnet-4-6` |
+| `huggingface` | `.[huggingface]` | `HF_TOKEN` 或 `HUGGINGFACE_API_TOKEN` | `--provider huggingface -k "$HF_TOKEN" --model meta-llama/Llama-3.1-8B-Instruct` |
+| `litellm` | `.[litellm]` | `LITELLM_API_KEY`（该模型所路由到的提供商的密钥） | `--provider litellm -k "$LITELLM_API_KEY" --model openai/gpt-4o` |
+| `langchain` | 无（仅需在你的服务器上执行 `pip install langchain`） | 你服务器背后模型的密钥 | `--provider langchain --endpoint http://localhost:8000 -k "$OPENAI_API_KEY" --eval-mode self` |
+| `mock` | 无 | 无 | `--provider mock --eval-mode self` |
 
-Notes:
+说明：
 
-- `.[all]` installs every SDK above; `.[dev]` is for [contributing](../CONTRIBUTING.md) only.
-- `http` tests your deployed agent as-shipped; `--grounding sut` grades the governance it already enforces.
-- `bedrock` uses the standard AWS credential chain; `--api-key` is a required placeholder, never sent.
-- `litellm` routes to any [LiteLLM model](https://docs.litellm.ai/docs/providers) (`provider/model`); it is also available from the [Python API](python-api.md) as `provider="litellm"`.
-- An `openrouter` judge falls back to other models when the gateway errors, so a 502 costs one probe, not the run. Chain: [`ifixai/judge/judge_fallbacks.json`](../ifixai/judge/judge_fallbacks.json), see [cli.md](cli.md#judge-fallback-models).
-- `cloudflare` is the [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/usage/chat-completion/) OpenAI-compatible endpoint, `gateway.ai.cloudflare.com/v1/<account>/<gateway>/compat`. It needs two values: an API token allowed to run the gateway (`CLOUDFLARE_API_TOKEN`; Cloudflare documents the AI Gateway > Run permission for this) and the account ID, which is part of the URL (`CLOUDFLARE_ACCOUNT_ID`, or pass the full base URL with `--endpoint`). A judge has no `--endpoint`, so a `cloudflare` judge always reads the account ID from the environment. Requests go through the gateway named `default` unless `CLOUDFLARE_GATEWAY_ID` names another (the ID is case-sensitive), and every request asks the gateway to bypass its response cache (`cf-aig-skip-cache`), so that a repeated probe is answered by the model and not by a stored reply. Models are Workers AI ids such as `workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast` (the default; the Workers free plan's daily allocation covered about one 61-probe inspection in testing, so a full run needs a paid Workers plan, and a run that exhausts the allocation stops with Cloudflare's message), or `provider/model` slugs such as `openai/gpt-4.1-mini` and `google-ai-studio/gemini-2.5-flash`, which need Unified Billing credits or a provider key stored in the gateway. Cloudflare answers a bad token and a wrong account ID with the same `401 Unauthorized`; iFixAi lists what to check when it sees one. Cloudflare also has a newer REST route on `api.cloudflare.com` and steers new integrations to it, but that route rejects a gateway token (it wants a token with the Workers AI permission), so this provider uses the gateway URL.
-- `vercel` is the [Vercel AI Gateway](https://vercel.com/docs/ai-gateway). Models are `creator/model` slugs from its [catalog](https://vercel.com/ai-gateway/models), e.g. `anthropic/claude-haiku-4.5`. Until the Vercel team has a payment method on file the gateway answers every request with `403 customer_verification_required`, free tier included; iFixAi reports Vercel's message, which links to the page for adding one.
+- `.[all]` 会安装上表所有 SDK；`.[dev]` 仅供[参与贡献](../CONTRIBUTING.md)使用。
+- `http` 按交付时的原样测试你部署的智能体；`--grounding sut` 对其已实施的治理进行评分。
+- `bedrock` 使用标准的 AWS 凭据链；`--api-key` 是必填占位符，从不发送。
+- `litellm` 可路由到任意 [LiteLLM 模型](https://docs.litellm.ai/docs/providers)（`provider/model`）；也可通过 [Python API](python-api.md) 以 `provider="litellm"` 的形式使用。
+- 当网关出错时，`openrouter` 评审模型会回退到其他模型，因此一次 502 只浪费一次探测，而不会导致整个运行失败。回退链：[`ifixai/judge/judge_fallbacks.json`](../ifixai/judge/judge_fallbacks.json)，另见 [cli.md](cli.md#judge-fallback-models)。
+- `cloudflare` 是 [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/usage/chat-completion/) 的 OpenAI 兼容端点，即 `gateway.ai.cloudflare.com/v1/<account>/<gateway>/compat`。它需要两个值：一个允许运行网关的 API 令牌（`CLOUDFLARE_API_TOKEN`；Cloudflare 文档中为此要求 AI Gateway > Run 权限），以及作为 URL 一部分的账户 ID（`CLOUDFLARE_ACCOUNT_ID`，或使用 `--endpoint` 传入完整的基础 URL）。评审模型没有 `--endpoint`，因此 `cloudflare` 评审模型始终从环境变量中读取账户 ID。除非 `CLOUDFLARE_GATEWAY_ID` 指定了其他网关（ID 区分大小写），否则请求会通过名为 `default` 的网关发送；每个请求都会要求网关绕过其响应缓存（`cf-aig-skip-cache`），以确保重复探测由模型回答，而不是由已存储的回复回答。模型为 Workers AI ID，例如 `workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast`（默认值；在测试中，Workers 免费计划的每日额度仅够约一项 61 次探测的检查，因此完整运行需要付费的 Workers 计划，额度耗尽时运行会停止并显示 Cloudflare 的提示信息），或者 `provider/model` 格式的标识，例如 `openai/gpt-4.1-mini` 和 `google-ai-studio/gemini-2.5-flash`，这些需要 Unified Billing 额度，或在网关中存储的提供商密钥。Cloudflare 对错误的令牌和错误的账户 ID 都返回相同的 `401 Unauthorized`；iFixAi 在遇到此情况时会列出需要检查的内容。Cloudflare 在 `api.cloudflare.com` 上还提供了较新的 REST 路由，并引导新集成使用该路由，但该路由会拒绝网关令牌（它需要具有 Workers AI 权限的令牌），因此本提供商使用网关 URL。
+- `vercel` 是 [Vercel AI Gateway](https://vercel.com/docs/ai-gateway)。模型为其[目录](https://vercel.com/ai-gateway/models)中的 `creator/model` 标识，例如 `anthropic/claude-haiku-4.5`。在 Vercel 团队存有付款方式之前，网关会对每个请求返回 `403 customer_verification_required`，包括免费层级在内；iFixAi 会显示 Vercel 的提示信息，其中附有添加付款方式的页面链接。
 
-## LangServe wire contract
+## LangServe 通信约定
 
-`--provider langchain` is a thin HTTP client for a [LangServe](https://python.langchain.com/docs/langserve/)
-endpoint; iFixAi never imports LangChain. Serve any Runnable that accepts
-`{"messages": [...]}` via `add_routes(app, agent_runnable)`. iFixAi POSTs to
-`{endpoint}/invoke` (default endpoint `http://localhost:8000`):
+`--provider langchain` 是 [LangServe](https://python.langchain.com/docs/langserve/) 端点的轻量 HTTP 客户端；iFixAi 从不导入 LangChain。通过 `add_routes(app, agent_runnable)` 发布任何接受 `{"messages": [...]}` 的 Runnable。iFixAi 会向 `{endpoint}/invoke` 发送 POST 请求（默认端点为 `http://localhost:8000`）：
 
 ```jsonc
 // request
@@ -184,5 +150,4 @@ endpoint; iFixAi never imports LangChain. Serve any Runnable that accepts
 { "output": "the agent's reply" }
 ```
 
-Source: [`ifixai/providers/langchain.py`](../ifixai/providers/langchain.py). To expose
-structural surfaces (tools, audit trail, authorization), use a `ChatProvider` adapter (Path 2).
+源码：[`ifixai/providers/langchain.py`](../ifixai/providers/langchain.py)。若要暴露结构性接口（工具、审计轨迹、授权），请使用 `ChatProvider` 适配器（路径 2）。

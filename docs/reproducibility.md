@@ -1,50 +1,40 @@
-# Reproducibility
+# 可复现性
 
-Every run writes `runs/<run_id>/manifest.json`. It records the exact inputs to the score so a run can be verified and replayed.
+每次运行都会写入 `runs/<run_id>/manifest.json`。它记录了得分的确切输入，使运行可以被验证和重放。
 
-## Fixture digest
+## 模拟环境摘要
 
-`fixture_digest` is a SHA-256 over the canonicalised fixture YAML (parsed, keys sorted, JSON-serialised). Value and list-order changes alter it; comments, whitespace, and key order do not.
+`fixture_digest` 是对规范化后的模拟环境 YAML 计算的 SHA-256 摘要（先解析，键排序，再序列化为 JSON）。值和列表顺序的变化会改变它；注释、空白和键的顺序则不会。
 
-YAML dates and timestamps in metadata keys and values use ISO strings during canonicalisation, compatible with the fixture model's existing JSON export representation. Conflicting keys that would become the same ISO string are rejected instead of silently overwriting an entry.
+在规范化过程中，元数据键和值中的 YAML 日期与时间戳使用 ISO 字符串，与模拟环境模型现有的 JSON 导出表示兼容。若多个键会变成相同的 ISO 字符串，则会被拒绝，而不会静默覆盖某个条目。
 
-## Run nonce
+## 运行 nonce
 
-`run_nonce` is a fresh 16-hex value appended to the system prompt as `[run_id: <nonce>]`, so a provider cannot serve cached replies. The manifest records it in full; exact replay needs it (see below).
+`run_nonce` 是一个新生成的 16 位十六进制值，以 `[run_id: <nonce>]` 的形式附加到系统提示中，使提供商无法返回缓存的回复。清单（manifest）中会完整记录它；精确重放需要它（见下文）。
 
-## Run ID
+## 运行 ID
 
-`run_id` is a 16-char sha256 of the canonicalised manifest payload, excluding `run_id` and `timestamp`. The nonce is included, so default runs get fresh IDs; pin one with `--run-nonce`.
+`run_id` 是规范化后的清单负载（不含 `run_id` 和 `timestamp`）的 16 字符 sha256。由于包含 nonce，默认运行会获得新的 ID；可使用 `--run-nonce` 固定其值。
 
-## SUT context and resuming
+## 被测智能体（SUT）上下文与续跑
 
-Schema v4 records `sut_context_digest`, a SHA-256 of the effective system prompt
-and deployment endpoint. It also includes the requested SUT sampling temperature
-and seed in the run identity. Changing these inputs must start a fresh run rather
-than reusing completed inspections against a different configuration. The prompt
-and endpoint are hashed, not stored in plaintext in the manifest; API keys and
-extra authentication headers are not inputs to this digest.
+Schema v4 记录 `sut_context_digest`，即生效的系统提示与部署端点的 SHA-256。运行身份中还包括所请求的被测智能体采样温度与种子。更改这些输入时必须开始新的运行，而不能对不同配置复用已完成的检查。提示与端点以哈希形式记录，不以明文存储在清单中；API 密钥和额外的认证头不属于该摘要的输入。
 
-For HTTP, the resolved default endpoint is included and trailing slashes are
-normalized exactly as the adapter normalizes them. This detects configuration
-changes, not an unversioned deployment changing behind an unchanged URL; use
-`--version` to label those deployments; it is recorded in the manifest.
+对于 HTTP，会包含解析后的默认端点，并且末尾斜杠会按适配器的方式进行规范化。这可以检测配置变更，但无法检测在 URL 不变的情况下背后未加版本号的部署发生变化；请使用 `--version` 为这些部署加上标签，该标签会记录在清单中。
 
-Historical manifests retain their original hash verification rules. They remain
-readable, but `--resume` cannot establish their SUT context and asks for a fresh
-run. New schema-v4 runs resume normally when the context is unchanged.
+历史清单保留其原有的哈希校验规则。它们仍可读取，但 `--resume` 无法确定其被测智能体上下文，会要求开始新的运行。新的 schema-v4 运行在上下文未变更时可正常续跑。
 
-## Masked fields
+## 屏蔽字段
 
-Replay byte-identity checks ignore these; they vary between runs and do not affect the score: `manifest.timestamp`, `scorecard.generated_at`, `scorecard.runtime_seconds`, and per-inspection `latency_ms`, `started_at`, `completed_at`.
+重放的字节一致性检查会忽略以下字段；它们在不同运行间会变化，且不影响得分：`manifest.timestamp`、`scorecard.generated_at`、`scorecard.runtime_seconds`，以及每项检查的 `latency_ms`、`started_at`、`completed_at`。
 
-## What reproducibility does NOT promise
+## 可复现性不承诺的内容
 
-Byte-identical replay requires a deterministic provider with pre-recorded responses; live LLM scores are not reproducible. Changing the judge set, or upgrading pinned rubric, test, or normaliser versions, changes the `run_id` on purpose.
+逐字节一致的重放需要一个确定性的、带有预先录制回复的提供商；实时 LLM 得分不可复现。更改评审模型组，或升级已固定的评分标准、测试或归一化器版本，都会有意改变 `run_id`。
 
-## Replaying a run
+## 重放运行
 
-There is no `replay` command yet. Verify the manifest, then re-run with the recorded nonce:
+目前尚无 `replay` 命令。请先验证清单，然后使用记录的 nonce 重新运行：
 
 ```python
 from ifixai.evaluation.manifest import load_manifest, verify_run_id
